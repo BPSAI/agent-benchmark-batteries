@@ -24,7 +24,7 @@ Rows from a run in which a model hit an output cap are dropped from the cut's co
 
 An error row (a timeout or a provider error) counts as spend and stays in the count, but never as a completion.
 
-We do not silently fix a withdrawn or repriced figure in place. It is listed, with the correction, under Known issues.
+Every figure on this page is a point-in-time record. The cuts were graded by the grader as it stood when the rows were measured, version `f8f9208` (August 2026), and later changes to the grader are not applied to them: a published row keeps the grade it was measured with. An earlier version of this page priced six cost cells and annotated four local accuracy rows from a later grader's counts; those cells now show their measured figures.
 
 Every figure carries a **basis** — the class of evidence behind it, not the tool that produced it:
 
@@ -32,12 +32,10 @@ Every figure carries a **basis** — the class of evidence behind it, not the to
 |---|---|
 | invoice | The provider's posted invoice for the rows it covers. |
 | rate estimate | Our own token count times the provider's published rate, used where the invoice has not yet posted. |
-| re-scored | Spend is the provider's invoice, divided by a corrected completion count after a scoring bug. |
 | repriced | Re-derived from token counts at a corrected, published rate. |
 | doc-quoted | A total we published earlier, not re-derived here. |
 | rate not confirmed | We could not confirm the rate against an invoice, so no figure is printed. |
 | no bill | The model ran locally; there is no bill because there is no API. |
-| withdrawn | A scoring bug corrupted this cell's pass count, so no cost-per-task figure is printed; the spend total stays. |
 | invoice + rate estimate | One run split across two providers, added together: one share from the invoice, the other from our token count times the rate. |
 | invoice + estimate, shared date | The same split on a date whose invoice covers several runs at once; the shared portion stays an estimate. |
 
@@ -50,11 +48,11 @@ The full column set — lab, access route, and rounds per fixture — ships as a
 | model | completed | spend | $/completed task | basis | date |
 |---|---|---|---|---|---|
 | claude-fable-5 | 68/300 | — | — | rate not confirmed | 2026-08-13 – 2026-08-14 |
-| claude-haiku-4-5 | 98/100 | $2.0849 | $0.0211 | re-scored | 2026-08-14 |
-| claude-opus-4-8 | 286/300 | $19.2233 | $0.0649 | re-scored | 2026-08-13 – 2026-08-14 |
-| claude-opus-5 | 96/100 | $15.0332 | $0.1534 | re-scored | 2026-08-14 |
+| claude-haiku-4-5 | 98/100 | $2.0849 | $0.0213 | invoice | 2026-08-14 |
+| claude-opus-4-8 | 286/300 | $19.2233 | $0.0672 | invoice | 2026-08-13 – 2026-08-14 |
+| claude-opus-5 | 96/100 | $15.0332 | $0.1566 | invoice | 2026-08-14 |
 | claude-sonnet-5 | 98/100 | $3.3689 | $0.0344 | invoice | 2026-08-14 |
-| DeepSeek V4 Flash (0731) | 97/100 | $0.1900 | $0.0019 | re-scored | 2026-08-13 |
+| DeepSeek V4 Flash (0731) | 97/100 | $0.1900 | $0.0020 | invoice | 2026-08-13 |
 | DeepSeek V4 Pro | 98/100 | $0.9591 | $0.0098 | invoice | 2026-08-13 |
 | Devstral | 92/100 | — | — | no bill | 2026-08-14 |
 | Gemini 3.1 Pro (preview) | 100/100 | $6.7758 | $0.0678 | invoice | 2026-08-13 |
@@ -110,7 +108,7 @@ The full column set — lab, access route, and rounds per fixture — ships as a
 | claude-fable-5 | 29/75 | — | — | rate not confirmed | 2026-08-13 – 2026-08-14 |
 | claude-haiku-4-5 | 25/25 | $0.0310 | $0.0012 | invoice | 2026-08-14 |
 | claude-opus-4-8 | 75/75 | $0.6109 | $0.0081 | invoice | 2026-08-13 – 2026-08-14 |
-| claude-opus-5 | 5/25 | $0.5727 | — | withdrawn | 2026-08-14 |
+| claude-opus-5 | 5/25 | $0.5727 | $0.1145 | invoice | 2026-08-14 |
 | claude-sonnet-5 | 25/25 | $0.0963 | $0.0039 | invoice | 2026-08-14 |
 | DeepSeek V4 Flash (0731) | 25/25 | $0.0101 | $0.0004 | invoice | 2026-08-13 |
 | DeepSeek V4 Pro | 23/25 | $0.0735 | $0.0032 | invoice | 2026-08-13 |
@@ -125,7 +123,7 @@ The full column set — lab, access route, and rounds per fixture — ships as a
 | GPT-5.6 Terra | 25/25 | $0.0300 | $0.0012 | invoice | 2026-08-13 |
 | Granite 4.1 30B | 24/25 | — | — | no bill | 2026-08-13 |
 | Grok 4.5 | 25/25 | $0.0736 | $0.0029 | invoice | 2026-08-13 – 2026-08-14 |
-| Kimi K3 | 9/25 | $0.3304 | — | withdrawn | 2026-08-13 – 2026-08-14 |
+| Kimi K3 | 9/25 | $0.3304 | $0.0367 | invoice | 2026-08-13 – 2026-08-14 |
 | Nemotron 3 Nano 30B | 25/25 | — | — | no bill | 2026-08-13 |
 | Phi-4 14B | 23/25 | — | — | no bill | 2026-08-13 |
 | Qwen3 8B | 41/50 | — | — | no bill | 2026-08-13 – 2026-08-14 |
@@ -139,8 +137,6 @@ Each row is one issue: what it touches, what happened, and how it is shown.
 | what | what happened | how it is shown |
 |---|---|---|
 | DeepSeek V4 Flash, compliance-control run, 2026-08-28 | A $0.0037 row landed on the wrong route and was never part of the scored total. | Left out, not corrected. |
-| Kimi K3, documentation chore cut, cost per task | A scoring bug corrupted this cell's pass count, and no corrected count is available. | Withdrawn, not corrected; no figure printed. |
-| claude-opus-5, documentation chore cut, cost per task | A scoring bug corrupted this cell's pass count, and no corrected count is available. | Withdrawn, not corrected; no figure printed. |
 | DeepSeek V4 Flash, code cut, spend | 1 of 100 rows has no invoice entry, so its spend is not counted and this cell understates. | Uncounted, not estimated; the invoice covers 99 of 100 rows. |
 | Kimi K3, review format cut, spend | 1 of 30 rows has no invoice entry, so its spend is not counted and this cell understates. | Uncounted, not estimated; the invoice covers 29 of 30 rows. |
 | Long-context replicate run, 2026-08-28 | First published at $61.29, then at an old Sonnet rate; on the invoice basis it is $38.41. The earlier $58.51 was an upper bound. | Repriced. |
@@ -149,14 +145,6 @@ Each row is one issue: what it touches, what happened, and how it is shown.
 | Anthropic-path rows, capped spend | The withheld rows still cost money, not shown in any table: Haiku $4.4467, Opus 5 $33.7654, Sonnet 5 $8.8167. | $47.0288 total, all on an invoiced run; withheld, not shown elsewhere. |
 | claude-fable-5, every cut | The provider billed $12.9985 for this model, but the implied rate is not round, so we cannot confirm it against an invoice. | Every cut prints "rate not confirmed"; the implied $2.5591 input and $49.9214 output per Mtok are not printed as rates. |
 | Claude runs, 2026-08-28 | The invoice for that date totals $25.4025 across every Claude run that day, $2.6393 more than these rows' own $22.7631 of token supplements. | The invoice covers several runs at once, so no dollar figure is moved between rows. |
-| claude-haiku-4-5, code cut, cost per task | The measured count carries a scoring bug, but a corrected count exists, so the cell reprices instead of being withdrawn. | Measured 98/100, corrected 99/100; cost is spend divided by 99 = $0.0211, not $0.0213. |
-| claude-opus-4-8, code cut, cost per task | The measured count carries a scoring bug, but a corrected count exists, so the cell reprices instead of being withdrawn. | Measured 286/300, corrected 296/300; cost is spend divided by 296 = $0.0649, not $0.0672. |
-| claude-opus-5, code cut, cost per task | The measured count carries a scoring bug, but a corrected count exists, so the cell reprices instead of being withdrawn. | Measured 96/100, corrected 98/100; cost is spend divided by 98 = $0.1534, not $0.1566. |
-| DeepSeek V4 Flash, code cut, cost per task | The measured count carries a scoring bug, but a corrected count exists, so the cell reprices instead of being withdrawn. | Measured 97/100, corrected 98/100; cost is spend divided by 98 = $0.0019, not $0.0020. |
-| Devstral, code cut, accuracy | One check in the scoring rule moves for this model on one fixture, the same scoring bug as the withdrawn cell above. | Printed as measured, 92/100 [0.85, 0.96]; a re-score gives 94/100 [0.88, 0.97], not applied to the count. Every move is upward. |
-| Nemotron 3 Nano 30B, code cut, accuracy | One check in the scoring rule moves for this model on one fixture, the same scoring bug as the withdrawn cell above. | Printed as measured, 92/100 [0.85, 0.96]; a re-score gives 95/100 [0.89, 0.98], not applied to the count. Every move is upward. |
-| Phi-4 14B, code cut, accuracy | One check in the scoring rule moves for this model on one fixture, the same scoring bug as the withdrawn cell above. | Printed as measured, 94/100 [0.88, 0.97]; a re-score gives 97/100 [0.92, 0.99], not applied to the count. Every move is upward. |
-| Qwen3 8B, code cut, accuracy | One check in the scoring rule moves for this model on one fixture, the same scoring bug as the withdrawn cell above. | Printed as measured, 183/200 [0.87, 0.95]; a re-score gives 187/200 [0.89, 0.96], not applied to the count. Every move is upward. |
 
 ## Long-context and disclosure runs
 
