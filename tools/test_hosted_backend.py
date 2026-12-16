@@ -22,7 +22,7 @@ SHAPE = {
     "required_sections": [],
     "json_schema_keys": [],
 }
-SENTINEL = "sk-ant-test-SENTINEL-must-never-appear-0123456789"
+SENTINEL = "TEST-CREDENTIAL-SENTINEL-must-never-appear-0123456789"
 
 
 def fixture(fid, base="b1", variant="short"):
