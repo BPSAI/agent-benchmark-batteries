@@ -173,6 +173,12 @@ local model's weights digest, the SDK version (hosted), the alias flag and
 the start time. A resume that changes any of them is refused; start a
 fresh raw directory instead.
 
+**Read `stop_reason` before you read a refusal.** A completion cut off by
+the output cap has `stop_reason` `length` (Ollama) or `max_tokens`
+(Anthropic). A thinking model cut off while it is still thinking returns
+no answer text, and the scorer marks an empty completion `refused`: that
+row is a cap, not a decline. Report how many rows hit the cap per arm.
+
 **Served id.** Ollama: the served id must match the requested one under
 Ollama's name rules, and the weights digest is re-read after every
 completion. Anthropic: the served id is the response's `model` field and

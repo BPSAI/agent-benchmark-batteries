@@ -300,6 +300,15 @@ def paired_cluster_delta(model_a, model_b, expected):
     return mean(d), se, k  # interval: mean +/- t(0.975, k-1) * se; report k
 ```
 
+Build `expected` from the fixture files, not from the rows, so a fixture
+every arm lost still counts as missing:
+
+```python
+import json, pathlib
+expected = [(fx["metadata"]["base_task_id"], fx["id"])
+            for fx in (json.loads(p.read_text()) for p in pathlib.Path("fixtures").rglob("*.json"))]
+```
+
 If every cluster mean is zero, `se` is zero and no interval exists: the
 battery did not separate your arms, so say that and get harder fixtures.
 Otherwise apply the reporting table above.
