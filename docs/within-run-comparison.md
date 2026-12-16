@@ -153,7 +153,9 @@ Any one of these, and the comparison goes back to rows with no claim:
 - **A moved harness pin or a dirty tree.** The dispatch code is part of the
   instrument.
 - **Requested and served model ids that disagree**, or a model id that
-  changed mid-run.
+  changed mid-run. The one exception is an alias served as its dated
+  snapshot on every row, with the resolution accepted and recorded, as
+  section 9 describes.
 - **Unequal rounds across arms.**
 
 ## Cross-run parity
