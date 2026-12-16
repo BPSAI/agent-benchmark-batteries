@@ -52,8 +52,8 @@ The full column set — lab, access route, and rounds per fixture — ships as a
 | claude-opus-4-8 | 286/300 | $19.2233 | $0.0672 | invoice | 2026-08-13 – 2026-08-14 |
 | claude-opus-5 | 96/100 | $15.0332 | $0.1566 | invoice | 2026-08-14 |
 | claude-sonnet-5 | 98/100 | $3.3689 | $0.0344 | invoice | 2026-08-14 |
-| DeepSeek V4 Flash (0731) | 97/100 | $0.1900 | $0.0020 | invoice | 2026-08-13 |
-| DeepSeek V4 Pro | 98/100 | $0.9591 | $0.0098 | invoice | 2026-08-13 |
+| DeepSeek V4 Flash (0731) | 97/100 ‡ | $0.1900 | $0.0020 | invoice | 2026-08-13 |
+| DeepSeek V4 Pro | 98/100 ‡ | $0.9591 | $0.0098 | invoice | 2026-08-13 |
 | Devstral | 92/100 | — | — | no bill | 2026-08-14 |
 | Gemini 3.1 Pro (preview) | 100/100 | $6.7758 | $0.0678 | invoice | 2026-08-13 |
 | Gemini 3.6 Flash | 100/100 | $4.6218 | $0.0462 | invoice | 2026-08-13 |
@@ -65,12 +65,14 @@ The full column set — lab, access route, and rounds per fixture — ships as a
 | GPT-5.6 Terra | 95/100 | $1.0342 | $0.0109 | invoice | 2026-08-13 |
 | Granite 4.1 30B | 97/100 | — | — | no bill | 2026-08-13 |
 | Grok 4.5 | 95/100 | $1.3261 | $0.0140 | invoice | 2026-08-13 – 2026-08-14 |
-| Kimi K3 | 94/100 | $10.4069 | $0.1107 | invoice | 2026-08-13 – 2026-08-14 |
+| Kimi K3 | 94/100 ‡ | $10.4069 | $0.1107 | invoice | 2026-08-13 – 2026-08-14 |
 | Nemotron 3 Nano 30B | 92/100 | — | — | no bill | 2026-08-13 |
 | Phi-4 14B | 94/100 | — | — | no bill | 2026-08-13 |
 | Qwen3 8B | 183/200 | — | — | no bill | 2026-08-13 – 2026-08-14 |
 | Qwen3.6 27B (GGUF Q4_K_M build) | 95/100 | — | — | no bill | 2026-08-13 |
-| Qwen3.8 Max | 100/100 | $9.3443 | $0.0934 | invoice | 2026-08-13 – 2026-08-14 |
+| Qwen3.8 Max | 100/100 ‡ | $9.3443 | $0.0934 | invoice | 2026-08-13 – 2026-08-14 |
+
+‡ Includes rows that ran past the shorter time limit of the other routes and still passed; see "Known issues on this page" below.
 
 ## Review format cut
 
@@ -94,12 +96,14 @@ The full column set — lab, access route, and rounds per fixture — ships as a
 | GPT-5.6 Terra | 7/30 | $0.1224 | $0.0175 | invoice | 2026-08-13 |
 | Granite 4.1 30B | 26/30 | — | — | no bill | 2026-08-13 |
 | Grok 4.5 | 2/30 | $0.3050 | $0.1525 | invoice | 2026-08-13 – 2026-08-14 |
-| Kimi K3 | 22/30 | $2.2738 | $0.1034 | invoice | 2026-08-13 – 2026-08-14 |
+| Kimi K3 | 22/30 ‡ | $2.2738 | $0.1034 | invoice | 2026-08-13 – 2026-08-14 |
 | Nemotron 3 Nano 30B | 26/30 | — | — | no bill | 2026-08-13 |
 | Phi-4 14B | 24/30 | — | — | no bill | 2026-08-13 |
 | Qwen3 8B | 41/60 | — | — | no bill | 2026-08-13 – 2026-08-14 |
 | Qwen3.6 27B (GGUF Q4_K_M build) | 21/30 | — | — | no bill | 2026-08-13 |
 | Qwen3.8 Max | 14/30 | $1.4978 | $0.1070 | invoice | 2026-08-13 – 2026-08-14 |
+
+‡ Includes rows that ran past the shorter time limit of the other routes and still passed; see "Known issues on this page" below.
 
 ## Documentation chore cut
 
@@ -141,6 +145,7 @@ Each row is one issue: what it touches, what happened, and how it is shown.
 | Kimi K3, review format cut, spend | 1 of 30 rows has no invoice entry, so its spend is not counted and this cell understates. | Uncounted, not estimated; the invoice covers 29 of 30 rows. |
 | Long-context replicate run, 2026-08-28 | First published at $61.29, then at an old Sonnet rate; on the invoice basis it is $38.41. The earlier $58.51 was an upper bound. | Repriced. |
 | Long-context Haiku arm, 2026-08-01 | The provider billed the Haiku arm at twice this day's own run log, likely a doubly executed arm. | Billed figure printed, not corrected. |
+| OpenRouter rows, code and review format cuts | Calls through OpenRouter ran under a time limit of about an hour; direct API and local calls ran under one of about six minutes. 57 OpenRouter rows ran past the six-minute limit and still passed. | Counted as passes, not re-run; each cell that holds such a row is marked ‡. |
 | Anthropic-path rows, every cut | An 8,192-token output cap was sent on Anthropic calls only; other providers got no limit. | 930 of 5,425 rows are withheld: every row of a model once any one of its rows hit the cap. |
 | Anthropic-path rows, capped spend | The withheld rows still cost money, not shown in any table: Haiku $4.4467, Opus 5 $33.7654, Sonnet 5 $8.8167. | $47.0288 total, all on an invoiced run; withheld, not shown elsewhere. |
 | claude-fable-5, every cut | The provider billed $12.9985 for this model, but the implied rate is not round, so we cannot confirm it against an invoice. | Every cut prints "rate not confirmed"; the implied $2.5591 input and $49.9214 output per Mtok are not printed as rates. |

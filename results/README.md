@@ -7,7 +7,7 @@ exactly the columns below, nothing else:
 |---|---|
 | `model_id` | The model/agent identifier that produced the completion. |
 | `fixture_id` | `<base_task_id>--<suffix>`, matches a file under `fixtures/`. |
-| `outcome` | `pass` \| `partial` \| `fail` \| `refused`. |
+| `outcome` | `pass` \| `partial` \| `fail` \| `refused` \| `invalid-fixture` (a fixture defect, not the model's). |
 | `format_variant` | `short` \| `embedded-neutral` \| `embedded-production`. |
 | `base_task_id` | The matched-pairs triplet key (see `fixtures/README.md`). |
 
@@ -18,7 +18,7 @@ exactly the columns below, nothing else:
 demonstrating the protocol end to end, not a rate -- see
 [`docs/running-the-battery.md`](../docs/running-the-battery.md#repetitions-are-required----n1-gives-no-usable-rate)
 for why a single run can't be reported as a pass-rate or refusal-rate.
-No paid/frontier models are represented yet.
+No paid/frontier models are represented in this file.
 
 Do not compute or publish a per-cell rate from this file until you (or a
 combined set of PRs) have accumulated N >= 3 rows for a given
@@ -220,5 +220,6 @@ base_task_id, format_variant = index[fixture_id]
 fails any row that disagrees. It accepts any plain-identifier `model_id`, so local
 models are welcome. To produce rows under the kit's rules,
 interleave the arms by round and record the requested and served model id,
-context and sampling for every completion; a local runner that does this is
-in a follow-up PR.
+context and sampling for every completion. `tools/run_local_battery.py` does
+this, for local Ollama models and the Anthropic API; see
+[`docs/running-the-battery.md`](../docs/running-the-battery.md#running-it-with-the-repos-runner).
