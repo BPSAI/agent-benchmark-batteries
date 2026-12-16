@@ -260,6 +260,14 @@ class ParseTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             rlb._parse(["3", "raw", "rows.csv", "m", "--allow-alias-resolution"])
 
+    def test_ollama_num_predict_caps_output(self):
+        """A looping local model must not hold a cell until the HTTP timeout."""
+        a = rlb._parse(["3", "raw", "rows.csv", "m1", "--num-predict", "8192"])
+        self.assertEqual(a.options, {"num_predict": 8192})
+        with self.assertRaises(SystemExit):
+            rlb._parse(["3", "raw", "rows.csv", "c", "--backend", "anthropic",
+                        "--max-tokens", "1", "--num-predict", "2"])
+
     def test_ollama_default_is_unchanged(self):
         a = rlb._parse(["3", "raw", "rows.csv", "m1", "m2", "--num-ctx", "16384",
                         "--temperature", "0"])

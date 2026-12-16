@@ -1,7 +1,7 @@
 """Run the fixtures against two or more models, N rounds, write raw + scored rows.
 
 usage: run_local_battery.py ROUNDS RAW_DIR ROWS_CSV MODEL_ID [MODEL_ID ...]
-       [--backend ollama]    [--num-ctx N] [--temperature T]
+       [--backend ollama]    [--num-ctx N] [--num-predict N] [--temperature T]
        [--backend anthropic] --max-tokens N [--temperature T] [--thinking JSON]
                              [--allow-alias-resolution]
 
@@ -488,7 +488,7 @@ def run(
 
 
 USAGE = __doc__.split("\n\n", 2)[1]
-OLLAMA_ONLY = {"--num-ctx"}
+OLLAMA_ONLY = {"--num-ctx", "--num-predict"}
 HOSTED_ONLY = {"--max-tokens", "--thinking", "--allow-alias-resolution"}
 
 
@@ -500,6 +500,8 @@ def _parse(argv: list[str]):
             seen.add(arg)
         if arg == "--num-ctx":
             a.options["num_ctx"] = int(next(it))
+        elif arg == "--num-predict":
+            a.options["num_predict"] = int(next(it))
         elif arg == "--temperature":
             a.options["temperature"] = float(next(it))
         elif arg == "--max-tokens":

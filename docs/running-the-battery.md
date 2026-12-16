@@ -136,7 +136,7 @@ per run:
 # Local Ollama (the default backend). Needs only Python 3 and a running
 # Ollama daemon on 127.0.0.1:11434 with the models already pulled.
 python3 tools/run_local_battery.py 3 runs/raw runs/rows.csv \
-    deepseek-r1:7b gemma4:e4b --num-ctx 16384 --temperature 0
+    deepseek-r1:7b gemma4:e4b --num-ctx 16384 --num-predict 8192 --temperature 0
 
 # Anthropic Messages API. Needs `pip install anthropic` and a credential
 # the SDK finds itself: `ant auth login`, or ANTHROPIC_API_KEY in the
@@ -152,6 +152,7 @@ more model ids (the arms). Flags:
 | Flag | Backend | Effect |
 |---|---|---|
 | `--num-ctx N` | ollama | Sends `options.num_ctx`. |
+| `--num-predict N` | ollama | Sends `options.num_predict`, the output cap. Ollama's default is no cap, so a model caught in a repetition loop holds its cell until the runner's 1800 s request timeout, and a resume replays the same loop; set it. |
 | `--temperature T` | both | Sends the temperature. Omitted unless given. API version `2026-10-21` (Python SDK 2.0 and later) rejects any `temperature` with a 400, so leave it off there. |
 | `--max-tokens N` | anthropic (required) | Sends `max_tokens`. |
 | `--thinking JSON` | anthropic | Sends this `thinking` object as given, e.g. `'{"type": "disabled"}'`. Omitted unless given; an omitted field means each model's own default, which differs between models. |

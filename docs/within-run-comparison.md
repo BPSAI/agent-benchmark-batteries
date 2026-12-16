@@ -312,7 +312,7 @@ For example:
 
 ```
 python3 tools/run_local_battery.py 3 runs/raw runs/rows.csv \
-    deepseek-r1:7b gemma4:e4b --num-ctx 16384 --temperature 0
+    deepseek-r1:7b gemma4:e4b --num-ctx 16384 --num-predict 8192 --temperature 0
 python3 tools/run_local_battery.py 3 runs/raw-h runs/rows-h.csv \
     claude-haiku-4-5 --backend anthropic --max-tokens 8192 \
     --allow-alias-resolution
