@@ -43,6 +43,8 @@ As of 2026-09-28, the provider's invoice had posted for seven dates. Those dates
 
 The full column set — lab, access route, and rounds per fixture — ships as a CSV in this repo's `results/` directory; see its README.
 
+**How this differs from Local Roundup.** The local rows here come from the panel's banked runs, under the conditions those runs had. [Local Roundup](local-roundup.md) re-runs the survey's local models under fixed controls: `num_thread=12` on every request, no round starting while CI is busy, a 3600 s deadline and fixed fixture-order seeds. It reports each wave separately with its harness pin. The two are never pooled, so a model's numbers can differ between the pages. The local rows here were also graded by the grader as it stood in August; Local Roundup's waves use a newer one.
+
 ## Code cut
 
 | model | completed | spend | $/completed task | basis | date |
