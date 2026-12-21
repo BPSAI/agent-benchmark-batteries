@@ -22,6 +22,7 @@ docs/
   drop2-run-conditions.md         how to configure a thinking field-present/field-absent A-B, incl. the adaptive-default trap
   drop2-method-power-math.md      paired/clustered analysis recipe + power math, worked with real numbers
   receipts-methods.md             where every figure on the Error Bars Receipts page comes from
+  local-roundup.md                controlled repeats of local models, one table per wave, never pooled
   within-run-comparison.md        Drop 3 method kit: comparing two or more models in one run, with a sibling control
 results/
   reference-results.csv               raw per-fixture per-model outcome rows
