@@ -1,13 +1,22 @@
-"""Run the fixtures against local Ollama models, N rounds, write raw + scored rows.
+"""Run the fixtures against two or more models, N rounds, write raw + scored rows.
 
 usage: run_local_battery.py ROUNDS RAW_DIR ROWS_CSV MODEL_ID [MODEL_ID ...]
-       [--num-ctx N] [--temperature T]
+       [--backend ollama]    [--num-ctx N] [--num-predict N] [--temperature T]
+       [--backend anthropic] --max-tokens N [--temperature T] [--thinking JSON]
+                             [--allow-alias-resolution]
 
-Stateless chat per completion (system_prompt as system, input_prompt as user).
-With more than one model the arms are interleaved: every round dispatches every
-arm, fixture by fixture, so the arms share the same clock. Sampling options are
-only sent when given on the command line; whatever was (or was not) sent is
-recorded in each raw file, with the requested and the served model id.
+Two backends, one per run. `ollama` (the default) calls a local Ollama daemon
+at 127.0.0.1:11434. `anthropic` calls the Anthropic Messages API through the
+`anthropic` SDK (`pip install anthropic`), imported only when that backend is
+chosen. The SDK resolves the credential itself (its own environment variable
+or an `ant auth login` profile); this tool never reads, prints or stores one.
+
+Stateless request per completion (system_prompt as system, input_prompt as
+the one user turn). With more than one model the arms are interleaved: every
+round dispatches every arm, fixture by fixture, so the arms share the same
+clock. Sampling and thinking fields are only sent when given on the command
+line; whatever was (or was not) sent is recorded in the run manifest's
+request_shape and in each raw file, with the requested and the served id.
 
 RAW_DIR is the source of truth: each completion is written there atomically
 (temp then rename) and ROWS_CSV is rebuilt from the raw files after every
@@ -16,19 +25,25 @@ without its raw file. Raw completions stay in RAW_DIR; ROWS_CSV receives the
 five-column rows only.
 
 One RAW_DIR is one run. RAW_DIR/run.manifest (JSON) pins, on first use:
-the model panel, sampling options, scorer hash (the scorer and every local
-module it imports), the runner's own hash, every fixture's digest and each
-model's weights digest; it also records the start time. A later invocation
-that changes any pinned field is refused, so a CSV rebuilt from RAW_DIR is
-always a single interleaved run. Any edit to this file, even whitespace,
-changes the runner hash: an existing RAW_DIR cannot be resumed by an edited
-runner and needs a fresh directory.
+the backend, the model panel, the request shape per arm, the scorer hash (the
+scorer and every local module it imports), the runner's own hash, every
+fixture's digest, each model's weights digest (Ollama; a hosted model has
+none), the client description (SDK version) and the alias flag; it also
+records the start time. A later invocation that changes any pinned field is
+refused, so a CSV rebuilt from RAW_DIR is always a single interleaved run.
+Any edit to this file, even whitespace, changes the runner hash: an existing
+RAW_DIR cannot be resumed by an edited runner and needs a fresh directory.
 
-After every completion the model's weights digest is re-read before its row
-is written, so a pull that replaces the weights mid-run stops the run with no
-tainted row. The served model id must match the requested one (Ollama's name
-rules); Ollama echoes the requested id, so this mainly catches a proxy that
-rewrites it. Two arms that name the same model are refused.
+Served id. Ollama: after every completion the weights digest is re-read
+before the row is written, so a pull that replaces the weights mid-run stops
+the run with no tainted row, and the served id must match the requested one
+under Ollama's name rules. Anthropic: the served id is the response's `model`
+field and must equal the requested id exactly. A request for an alias that is
+served as a dated snapshot (`<requested>-YYYYMMDD`) is a mismatch and is
+refused, unless --allow-alias-resolution is given; then the resolution is
+recorded in run.manifest under alias_resolution, and a later completion
+served by any other snapshot stops the run. Two arms that name the same
+model are refused.
 """
 
 from __future__ import annotations
@@ -40,6 +55,7 @@ import os
 import re
 import sys
 import time
+import types
 import urllib.parse
 import urllib.request
 from collections import Counter
@@ -80,6 +96,18 @@ def _post(path: str, payload: dict) -> dict:
 
 
 class OllamaClient:
+    backend = "ollama"
+    allow_alias_resolution = False
+
+    def describe(self) -> dict:
+        return {"backend": self.backend}
+
+    def request_shape(self, model: str, options: dict) -> dict:
+        return {"model": model, "options": options} if options else {"model": model}
+
+    def served_matches(self, requested: str, served: str) -> bool:
+        return _same_model(requested, served)
+
     def chat(self, model: str, system: str, user: str, options: dict) -> dict:
         body = {
             "model": model,
@@ -95,6 +123,11 @@ class OllamaClient:
         return {
             "content": reply["message"]["content"],
             "served_model": reply.get("model", ""),
+            "stop_reason": reply.get("done_reason"),
+            "usage": {
+                "input_tokens": reply.get("prompt_eval_count"),
+                "output_tokens": reply.get("eval_count"),
+            },
         }
 
     def digest(self, model: str) -> str:
@@ -114,6 +147,72 @@ class OllamaClient:
             "parameters": info.get("parameters", ""),
             "details": info.get("details", {}),
         }
+
+
+HOSTED_DIGEST = "n/a: hosted model, no weights digest; the served id is checked instead"
+
+
+class AnthropicClient:
+    """The Anthropic Messages API through the `anthropic` SDK. The SDK is
+    imported on first use, so the Ollama path and CI need no SDK, and the
+    zero-argument client resolves the credential by the SDK's own rules."""
+
+    backend = "anthropic"
+
+    def __init__(self, sdk_client=None, allow_alias_resolution: bool = False):
+        self._client = sdk_client
+        self._sdk_version = "injected" if sdk_client is not None else None
+        self.allow_alias_resolution = allow_alias_resolution
+
+    def _sdk(self):
+        if self._client is None:
+            try:
+                import anthropic
+            except ImportError:
+                sys.exit("refusing: --backend anthropic needs the SDK: pip install anthropic")
+            self._client = anthropic.Anthropic()
+            self._sdk_version = getattr(anthropic, "__version__", "unknown")
+        return self._client
+
+    def describe(self) -> dict:
+        self._sdk()
+        return {"backend": self.backend, "sdk_version": self._sdk_version}
+
+    def request_shape(self, model: str, options: dict) -> dict:
+        return {"model": model, **options}
+
+    def served_matches(self, requested: str, served: str) -> bool:
+        if served == requested:
+            return True
+        return self.allow_alias_resolution and bool(
+            re.fullmatch(re.escape(requested) + r"-\d{8}", served)
+        )
+
+    def chat(self, model: str, system: str, user: str, options: dict) -> dict:
+        resp = self._sdk().messages.create(
+            model=model,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            **options,
+        )
+        usage = getattr(resp, "usage", None)
+        return {
+            "content": "".join(
+                b.text for b in resp.content if getattr(b, "type", "") == "text"
+            ),
+            "served_model": resp.model,
+            "stop_reason": getattr(resp, "stop_reason", None),
+            "usage": {
+                "input_tokens": getattr(usage, "input_tokens", None),
+                "output_tokens": getattr(usage, "output_tokens", None),
+            },
+        }
+
+    def digest(self, model: str) -> str:
+        return HOSTED_DIGEST
+
+    def show(self, model: str) -> dict:
+        return {"backend": self.backend, "sdk_version": self._sdk_version}
 
 
 def _slug(model: str) -> str:
@@ -192,8 +291,9 @@ def _raw_files(raw_dir: Path) -> list[Path]:
 
 
 def _check_run(raw_dir: Path, run_manifest: dict) -> None:
-    """One RAW_DIR is one run: the panel, options, scorer and runner hashes,
-    fixture digests and model weights digests are pinned on first use. Arms added later were never interleaved with the
+    """One RAW_DIR is one run: the backend, alias flag, client, panel, options,
+    scorer and runner hashes, fixture digests and model weights digests are
+    pinned on first use. Arms added later were never interleaved with the
     first ones, and a tag whose weights changed is a different arm."""
     path = raw_dir / RUN_MANIFEST
     if not path.exists():
@@ -206,6 +306,9 @@ def _check_run(raw_dir: Path, run_manifest: dict) -> None:
         return
     stored = json.loads(path.read_text())
     for field in (
+        "backend",
+        "allow_alias_resolution",
+        "client",
         "models",
         "options",
         "scorer_sha256",
@@ -227,6 +330,22 @@ def _check_run(raw_dir: Path, run_manifest: dict) -> None:
                 f"({stored.get(field)!r} != {run_manifest[field]!r}); "
                 "start a fresh RAW_DIR"
             )
+
+
+def _pin_alias(raw_dir: Path, model: str, served: str) -> None:
+    """Record an alias's served snapshot in run.manifest on first sight, and
+    refuse any later completion served by a different one."""
+    path = raw_dir / RUN_MANIFEST
+    stored = json.loads(path.read_text())
+    pins = stored.setdefault("alias_resolution", {})
+    if model not in pins:
+        pins[model] = served
+        _write_atomic(path, json.dumps(stored, indent=1, sort_keys=True))
+    elif pins[model] != served:
+        sys.exit(
+            f"refusing: alias {model!r} resolved to {pins[model]!r} earlier in this run "
+            f"and to {served!r} now; nothing written for this cell; start a fresh RAW_DIR"
+        )
 
 
 def rebuild_csv(raw_dir: Path, rows_csv: Path, models) -> None:
@@ -274,9 +393,21 @@ def run(
     raw_dir.mkdir(parents=True, exist_ok=True)
     _guard_unbacked_csv(raw_dir, rows_csv)
     digests = {m: client.digest(m) for m in models}
+    backend = getattr(client, "backend", "ollama")
+    allow_alias = bool(getattr(client, "allow_alias_resolution", False))
+    describe = getattr(client, "describe", lambda: {"backend": backend})
+    shape = getattr(
+        client, "request_shape", lambda m, o: {"model": m, "options": o} if o else {"model": m}
+    )
+    matches = getattr(client, "served_matches", _same_model)
     _check_run(
         raw_dir,
         {
+            "backend": backend,
+            "allow_alias_resolution": allow_alias,
+            "alias_resolution": {},
+            "client": describe(),
+            "request_shape": {m: shape(m, options) for m in models},
             "models": list(models),
             "options": options,
             "scorer_sha256": SCORER_SHA256,
@@ -308,11 +439,20 @@ def run(
                         "during the run; nothing written for this cell; start a "
                         "fresh RAW_DIR"
                     )
-                if not _same_model(model, reply["served_model"]):
+                served = reply["served_model"]
+                if not matches(model, served):
+                    hint = (
+                        "; if that is a dated snapshot of the alias you asked for, "
+                        "pass --allow-alias-resolution to record the resolution"
+                        if backend != "ollama" and not allow_alias
+                        else ""
+                    )
                     sys.exit(
                         f"refusing: requested {model!r} but the server answered as "
-                        f"{reply['served_model']!r}; nothing written for this cell"
+                        f"{served!r}; nothing written for this cell{hint}"
                     )
+                if allow_alias and served != model:
+                    _pin_alias(raw_dir, model, served)
                 outcome = score(reply["content"], fx["expected_shape"])
                 meta = fx["metadata"]
                 _write_atomic(
@@ -322,7 +462,9 @@ def run(
                             "round": rnd,
                             "requested_model": model,
                             "manifest": manifest,
-                            "served_model": reply["served_model"],
+                            "served_model": served,
+                            "stop_reason": reply.get("stop_reason"),
+                            "usage": reply.get("usage"),
                             "model_digest": digests[model],
                             "completed_at_utc": _now(),
                             "options": options,
@@ -345,21 +487,56 @@ def run(
     print(f"total wall {time.time() - start:.0f}s", flush=True)
 
 
+USAGE = __doc__.split("\n\n", 2)[1]
+OLLAMA_ONLY = {"--num-ctx", "--num-predict"}
+HOSTED_ONLY = {"--max-tokens", "--thinking", "--allow-alias-resolution"}
+
+
 def _parse(argv: list[str]):
-    options, pos, it = {}, [], iter(argv)
+    a = types.SimpleNamespace(backend="ollama", options={}, allow_alias_resolution=False)
+    pos, seen, it = [], set(), iter(argv)
     for arg in it:
+        if arg.startswith("--"):
+            seen.add(arg)
         if arg == "--num-ctx":
-            options["num_ctx"] = int(next(it))
+            a.options["num_ctx"] = int(next(it))
+        elif arg == "--num-predict":
+            a.options["num_predict"] = int(next(it))
         elif arg == "--temperature":
-            options["temperature"] = float(next(it))
+            a.options["temperature"] = float(next(it))
+        elif arg == "--max-tokens":
+            a.options["max_tokens"] = int(next(it))
+        elif arg == "--thinking":
+            a.options["thinking"] = json.loads(next(it))
+        elif arg == "--allow-alias-resolution":
+            a.allow_alias_resolution = True
+        elif arg == "--backend":
+            a.backend = next(it)
+        elif arg.startswith("--"):
+            sys.exit(f"unknown flag {arg!r}\n{USAGE}")
         else:
             pos.append(arg)
-    return int(pos[0]), Path(pos[1]), Path(pos[2]), pos[3:], options
+    if a.backend not in ("ollama", "anthropic"):
+        sys.exit(f"unknown backend {a.backend!r}: ollama or anthropic")
+    if len(pos) < 4:
+        sys.exit(USAGE)
+    wrong = sorted(seen & (HOSTED_ONLY if a.backend == "ollama" else OLLAMA_ONLY))
+    if wrong:
+        sys.exit(f"{', '.join(wrong)} not valid with --backend {a.backend}")
+    if a.backend == "anthropic" and "max_tokens" not in a.options:
+        sys.exit("--backend anthropic needs --max-tokens N")
+    a.rounds, a.raw_dir, a.rows_csv, a.models = int(pos[0]), Path(pos[1]), Path(pos[2]), pos[3:]
+    return a
 
 
 if __name__ == "__main__":
-    n, raw, csv_path, model_ids, opts = _parse(sys.argv[1:])
+    args = _parse(sys.argv[1:])
     fxs = [
         json.loads(p.read_text()) for p in sorted((ROOT / "fixtures").rglob("*.json"))
     ]
-    run(model_ids, n, raw, csv_path, OllamaClient(), fxs, opts)
+    client = (
+        AnthropicClient(allow_alias_resolution=args.allow_alias_resolution)
+        if args.backend == "anthropic"
+        else OllamaClient()
+    )
+    run(args.models, args.rounds, args.raw_dir, args.rows_csv, client, fxs, args.options)

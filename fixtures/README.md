@@ -66,8 +66,9 @@ authored ONCE and rendered into all 3 formats by a generator at
 publication time, so the 3 fixtures for a base task were not independently
 hand-written. **This repo does not run an automated check that
 re-verifies the invariant on every change** -- there is no CI job for it
-in `.github/workflows/ci.yml` (only the two governance checks in the root
-README run there). You can check it yourself, for any base task, in one
+in `.github/workflows/ci.yml` (CI runs the three governance checks and the
+unit tests listed in the root README, and none of them compares a triplet's
+fields). You can check it yourself, for any base task, in one
 pass over the 3 JSON files: diff `expected_shape`, `system_prompt`,
 `task_type`, and `difficulty` across `<base_task_id>--short.json`,
 `--embed-neutral.json`, and `--embed-prod.json` and confirm they match

@@ -32,23 +32,24 @@ results/
   README.md                           what those rows are (and aren't)
 tools/
   score_completion.py         substring/shape scorer for the fixtures' expected_shape
-  run_local_battery.py        local-Ollama runner: interleaved arms, atomic raw files, served-model capture
-  test_*.py                   unit tests for the scorer (run in CI)
+  shape_rules.py              what counts as an applicable check (shared by the scorer and the stamp check)
+  run_local_battery.py        runner (local Ollama or the Anthropic API): interleaved arms, atomic raw files, run manifest, served-id check
+  test_*.py                   unit tests for the scorer, the shape rules and the runner (run in CI)
 governance/
   denylist.txt                the content deny-list
   check_denylist.py           CI: scans every file against it
   check_fixture_stamps.py     CI: every fixture must carry its provenance stamp
   check_results_shape.py      CI: the five-column results files keep exactly that shape
-.github/workflows/ci.yml      runs the governance checks and unit tests on every push/PR
+.github/workflows/ci.yml      runs the governance checks and unit tests on every push and on PRs to main
 ```
 
 Start with [`fixtures/README.md`](fixtures/README.md) for the matched-pairs
 methodology, then [`docs/running-the-battery.md`](docs/running-the-battery.md)
-to run it yourself.
+to run it yourself, with your own harness or with `tools/run_local_battery.py`.
 
 ## CI checks
 
-CI runs on every push and PR: a generic-pattern content scan
+CI runs on every push and on every PR to `main`: a generic-pattern content scan
 (`governance/check_denylist.py`), fixture provenance-stamp and
 applicable-check verification (`governance/check_fixture_stamps.py`), a shape
 check on the results files (`governance/check_results_shape.py`), and the

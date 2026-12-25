@@ -153,7 +153,9 @@ Any one of these, and the comparison goes back to rows with no claim:
 - **A moved harness pin or a dirty tree.** The dispatch code is part of the
   instrument.
 - **Requested and served model ids that disagree**, or a model id that
-  changed mid-run.
+  changed mid-run. The one exception is an alias served as its dated
+  snapshot on every row, with the resolution accepted and recorded, as
+  section 9 describes.
 - **Unequal rounds across arms.**
 
 ## Cross-run parity
@@ -194,8 +196,12 @@ On 2026-09-29 the maintainers dispatched three arms together, five rounds
 per fixture, interleaved by round: Sonnet 5.5, Sonnet 5 and Haiku 4.5.
 Sonnet 5 was the sibling control, because it already had a published row on
 the same kind of battery. One harness pin and one grader covered all three
-arms, the working tree was checked clean before every round, and the
-requested and served model ids matched on every row. That is a within-run
+arms, and the working tree was checked clean before every round. The two
+Sonnet arms' requested and served model ids matched on every row. The Haiku
+4.5 arm was requested by its alias and served the alias's dated snapshot on
+every row. Under section 2 that is a disagreement, so the Haiku arm stands
+only with the alias resolution accepted and recorded, as the runner's
+`--allow-alias-resolution` does. With that accepted, this is a within-run
 comparison in the sense of this page.
 
 The same day, GPT 6.1 Sol was dispatched on the same cuts, five rounds per
@@ -300,9 +306,53 @@ def paired_cluster_delta(model_a, model_b, expected):
     return mean(d), se, k  # interval: mean +/- t(0.975, k-1) * se; report k
 ```
 
+Build `expected` from the fixture files, not from the rows, so a fixture
+every arm lost still counts as missing:
+
+```python
+import json, pathlib
+expected = [(fx["metadata"]["base_task_id"], fx["id"])
+            for fx in (json.loads(p.read_text()) for p in pathlib.Path("fixtures").rglob("*.json"))]
+```
+
 If every cluster mean is zero, `se` is zero and no interval exists: the
 battery did not separate your arms, so say that and get harder fixtures.
 Otherwise apply the reporting table above.
+
+**With the repo's runner.** `tools/run_local_battery.py` does steps 3 and
+4 and most of 1, 2 and 5 for local Ollama models and for the Anthropic
+Messages API. Its flags, outputs and checks are in
+[`running-the-battery.md`](running-the-battery.md#running-it-with-the-repos-runner).
+For example:
+
+```
+python3 tools/run_local_battery.py 3 runs/raw runs/rows.csv \
+    deepseek-r1:7b gemma4:e4b --num-ctx 16384 --num-predict 8192 --temperature 0
+python3 tools/run_local_battery.py 3 runs/raw-h runs/rows-h.csv \
+    claude-haiku-4-5 --backend anthropic --max-tokens 8192 \
+    --allow-alias-resolution
+```
+
+What it covers: the arms interleaved by round; one stateless call per
+fixture per arm per round; one grader for every row; and a run manifest
+(`<raw>/run.manifest`) written before the first dispatch, pinning the
+arms, the request shape sent to each arm, the scorer hash, the runner's
+own hash, each fixture's content digest and each local model's weights
+digest, so a resume that changes any of them is refused. It also checks
+requested against served id on every row and stops on a mismatch with
+nothing written for that cell. For a hosted alias served as a dated
+snapshot, `--allow-alias-resolution` accepts the snapshot, records the
+resolution in the manifest and refuses a different snapshot later in the
+run. Without the flag, that is the requested-versus-served disagreement
+of section 2 and the run stops.
+
+What it leaves to you: the git commit and a clean tree (it pins its own
+file's hash, not the repo's commit, so record `git rev-parse HEAD` and
+`git status --porcelain` yourself); the date and each round's start time
+(it records the run's start, each completion's time, and prints each
+round's end); the spending cap; the sibling-control arm; and the fixture
+hash in the form section 2 describes (it pins a digest of each fixture's
+content fields, not one hash of file paths and bytes).
 
 Anything you publish from this should carry the manifest, the row file, and
 the n per cell. If you want it in this repo, the contribution rules are in
